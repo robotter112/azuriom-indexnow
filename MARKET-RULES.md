@@ -40,6 +40,13 @@ Reference theme: https://github.com/AzuriomCommunity/Theme-DarkWave
 - Every uploaded update puts the extension back at the end of the review queue.
 - A theme layout may add elements around `@yield('content')` depending on the route, as long as this is unlikely to break with Azuriom or plugin updates (answer of the Azuriom team, 2026-11-23).
 
+## Answers of the Azuriom team (received 2026-12-01)
+
+- Prices: a paid extension costs at most 5 €, themes as well as plugins. Older extensions with higher prices are on an older pricing scheme and are no reference.
+- A theme and a plugin must each work on their own. The plugin holds the logic, the theme only applies its look to it; neither may require the other.
+- A market description may mention and link other extensions; there is no restriction.
+- Open: the team asked why the theme draws Bootstrap Icons as inline SVG instead of using the icon font included in Azuriom. Our answer is pending.
+
 ## How we apply them
 
 ### Review queue
@@ -69,10 +76,13 @@ Reference theme: https://github.com/AzuriomCommunity/Theme-DarkWave
 - Name, description and every file outside `lang/` in English; `lang/en` is mandatory.
 - Works with every game Azuriom supports; nothing game-specific is assumed.
 - No obfuscation, no licence check against any server.
-- Paid: plugins between $1 and $5; themes at the price level the market shows for themes. Active support, regular updates while problems are open. At least one approved free extension per three paid ones.
+- Paid: at most 5 € (answer of the team; the guidelines write $5), for themes as for plugins. Active support, regular updates while problems are open. At least one approved free extension per three paid ones.
+- Each extension works on its own: the theme without any of our plugins, every plugin with Azuriom's default theme or any other. Parts that need another extension stay hidden without it, and no extension calls another one required.
+- Descriptions may name and link our other extensions.
 
 ### Before every market upload
 
 - [ ] Re-read the current market guidelines and update this file if they changed.
 - [ ] Every point under "How we apply them" holds for the version being uploaded.
 - [ ] The extension is not waiting in the review queue, or the upload is exactly what the reviewer asked for.
+- [ ] The theme works without our plugins, and every plugin works and looks right with Azuriom's default theme.
