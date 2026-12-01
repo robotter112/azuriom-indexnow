@@ -27,11 +27,13 @@ Reference theme: https://github.com/AzuriomCommunity/Theme-DarkWave
 
 ### Paid extensions
 
+Payment is made directly between buyer and seller through a payment processor (PayPal or Stripe). Azuriom is not involved in this process in any way and does not receive any commission.
+
 1. Basic paid extensions are not accepted (in general, a plugin less complete than the Stats plugin is rejected). Plugins that add a payment method to the store plugin cannot be paid.
 2. Paid extensions are priced between $1 and $5.
 3. Relatively active support is required for paid extensions.
 4. An inactive paid extension with problems will be removed if there is no update.
-5. To post paid extensions, an author must have at least one approved free extension. An author can have up to three paid extensions for every one free extension.
+5. To post paid extensions, an author must have at least one approved free extension. Then, an author can have up to three paid extensions for every one free extension. For example, to have four paid extensions, a minimum of two free extensions is required.
 
 ## Reviewer guidance (Azuriom team, 2026-11-23)
 
