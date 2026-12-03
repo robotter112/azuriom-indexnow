@@ -47,7 +47,7 @@ Payment is made directly between buyer and seller through a payment processor (P
 - Prices: a paid extension costs at most 5 €, themes as well as plugins. Older extensions with higher prices are on an older pricing scheme and are no reference.
 - A theme and a plugin must each work on their own. The plugin holds the logic, the theme only applies its look to it; neither may require the other.
 - A market description may mention and link other extensions; there is no restriction.
-- Open: the team asked why the theme draws Bootstrap Icons as inline SVG instead of using the icon font included in Azuriom. Our answer is pending.
+- Icons (answer of the team, received 2026-12-03): use the Bootstrap Icons font included in Azuriom (`<i class="bi bi-…">`), not inline SVG. Azuriom and many plugins use these glyphs everywhere, so other icon markup would need extra parsing to fit in; the font is loaded once and then cached. Inline SVG is fine for additional brand logos that Bootstrap Icons does not have.
 
 ## How we apply them
 
@@ -70,7 +70,7 @@ Payment is made directly between buyer and seller through a payment processor (P
 - Anything that needs to change content or markup of those pages belongs in a plugin, not in the theme.
 - Route-dependent additions in `layouts/*` only around `@yield('content')`: they rely on route names and public model
   data only, never on the markup of Azuriom or plugin views, and render nothing when the route or data is missing.
-- Bootstrap 5 without jQuery; icons from Bootstrap Icons as included in Azuriom.
+- Bootstrap 5 without jQuery; icons as Bootstrap Icons glyphs from the font included in Azuriom. Inline SVG only for brand logos Bootstrap Icons does not have.
 - Fonts are served locally; if an external provider is ever needed, Bunny Fonts only.
 
 ### All extensions
