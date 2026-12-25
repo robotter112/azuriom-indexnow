@@ -26,7 +26,7 @@ class Reporter
     /** Addresses opened per report; beyond that only the rules decide. */
     public const MAX_CHECKS = 25;
 
-    /** A plugin page is opened for the check at most once per CHECK_PAUSE, whatever it answered. */
+    /** A plugin page is opened for the check at most once per CHECK_PAUSE, whatever it answered; an address handed over is told once in that time. */
     public const CHECK_PAUSE = 600;
 
     /** Seconds a report may spend opening addresses. */
@@ -41,7 +41,7 @@ class Reporter
     /** @var array<string, true> */
     private static array $queue = [];
 
-    /** @var array<string, bool> addresses handed over by other plugins (indexnow.submit), and whether the sitemap listed them */
+    /** @var array<string, bool|null> addresses handed over by other plugins (indexnow.submit), and whether the sitemap listed them (null: not looked up yet) */
     private static array $handed = [];
 
     /** Entries of other plugins the sitemap lists, and what closes them there for visitors. */
@@ -120,9 +120,7 @@ class Reporter
      */
     public static function unlist(array $urls): void
     {
-        // A list that is being built right now is not stored.
-        Cache::forever('indexnow.sitemap.mark', Str::random(16));
-        Cache::forget('indexnow.sitemap');
+        self::outdated();
 
         $urls = array_map(fn (string $url) => Client::onSiteRoot($url), array_filter($urls, 'is_string'));
         $last = Cache::get('indexnow.sitemap.last');
@@ -132,24 +130,52 @@ class Reporter
         }
     }
 
+    /** The sitemap is built anew, and a list that is being built right now is not stored. */
+    private static function outdated(): void
+    {
+        Cache::forever('indexnow.sitemap.mark', Str::random(16));
+        Cache::forget('indexnow.sitemap');
+    }
+
     /**
      * Addresses another plugin hands over because they changed or are gone. It may do so before its change is stored, so the
-     * sitemap lets go of them once more after the response.
+     * list that stands in lets go of them after the response: of all at once, as an import hands over thousands one by one.
      *
      * @param  array<int, mixed>  $urls
      */
     public static function handedOver(array $urls): void
     {
-        $listed = array_flip(array_filter((array) Cache::get('indexnow.sitemap.last', []), 'is_string'));
+        $urls = array_map(fn (string $url) => Client::onSiteRoot($url), array_values(array_filter($urls, 'is_string')));
 
-        foreach (array_filter($urls, 'is_string') as $url) {
-            $url = Client::onSiteRoot($url);
-            self::$handed[$url] = (self::$handed[$url] ?? false) || isset($listed[$url]);
+        if ($urls === []) {
+            return;
         }
 
-        self::unlist($urls);
-        app()->terminating(fn () => self::unlist($urls));
+        self::outdated();
+
+        if (! in_array(null, self::$handed, true)) {
+            app()->terminating(fn () => self::letGo());
+        }
+
+        self::$handed += array_fill_keys($urls, null);
         self::queue($urls);
+    }
+
+    private static function letGo(): void
+    {
+        $new = array_keys(self::$handed, null, true);
+
+        if ($new === []) {
+            return;
+        }
+
+        $listed = array_flip(array_filter((array) Cache::get('indexnow.sitemap.last', []), 'is_string'));
+
+        foreach ($new as $url) {
+            self::$handed[$url] = isset($listed[$url]);
+        }
+
+        self::unlist($new);
     }
 
     /**
@@ -264,6 +290,8 @@ class Reporter
                 $known = 'indexnow.known.'.sha1($url);
                 $status === 200 && Cache::put($known, true, now()->addYear());
                 $keep = $status === 200 || $handed[$url] || Cache::has($known);
+                // The same is told once in a while: a plugin may hand over an address each time a user changes something.
+                $keep = $keep && Cache::add('indexnow.told.'.sha1($status.$url), true, self::CHECK_PAUSE);
             }
 
             if ($keep) {
@@ -311,6 +339,7 @@ class Reporter
         self::$pages = [];
         $urls = array_keys(self::$queue);
         self::$queue = [];
+        self::letGo();
         $handed = self::$handed;
         self::$handed = [];
         self::$flushing = false;

@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The sitemap needs less memory on sites with a large forum or wiki: only addresses are read, no texts.
+- An address another plugin hands over again and again is reported once in ten minutes, so it cannot use
+  up what IndexNow takes from the site. Thousands handed over at once, as by an import, no longer slow it
+  down.
 
 ### Fixed
 
