@@ -342,25 +342,31 @@ class SiteUrls
         }
 
         foreach (\Azuriom\Plugin\Suggest\Models\Suggestion::query()->lazyByIdDesc(100)->take(self::MAX_URLS) as $suggestion) {
-            if (self::isOpen($suggestion)) {
+            if (self::isOpenSuggestion($suggestion)) {
                 $urls->push(route('suggest.show', $suggestion));
             }
         }
     }
 
-    /**
-     * Whether visitors without an account may open an entry of a plugin: no roles of its own, and nothing against it in the
-     * rule of the plugin. A rule that only takes people with an account says nothing about visitors.
-     */
+    /** Whether visitors without an account may open an entry of a plugin: no roles of its own, and nothing against it in the rule of the plugin. */
     private static function isOpen(object $record): bool
     {
         try {
-            $policy = Gate::getPolicyFor($record);
-            $guest = $policy !== null && method_exists($policy, 'view') ? (new \ReflectionMethod($policy, 'view'))->getParameters()[0] ?? null : null;
-
-            return $record->roles === null && (! $guest?->allowsNull() || Gate::forUser(null)->allows('view', $record));
+            return $record->roles === null && (Gate::getPolicyFor($record) === null || Gate::forUser(null)->allows('view', $record));
         } catch (\Throwable) {
             return false; // a rule may also say no with a 404
         }
+    }
+
+    /**
+     * The page of a suggestion is open to everybody, although the rule of the plugin (Suggest 1.6) only takes people with an
+     * account. It decides once it knows visitors.
+     */
+    private static function isOpenSuggestion(object $suggestion): bool
+    {
+        $policy = Gate::getPolicyFor($suggestion);
+        $person = $policy !== null && method_exists($policy, 'view') ? (new \ReflectionMethod($policy, 'view'))->getParameters()[0] ?? null : null;
+
+        return $person?->allowsNull() ? self::isOpen($suggestion) : $suggestion->roles === null;
     }
 }

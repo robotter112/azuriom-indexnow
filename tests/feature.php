@@ -447,12 +447,12 @@ final class DemoMemberPolicy
         return true;
     }
 }
-$open = fn (array $values) => (new ReflectionMethod(SiteUrls::class, 'isOpen'))->invoke(null, (new Item())->forceFill($values));
+$open = fn (array $values, string $by = 'isOpen') => (new ReflectionMethod(SiteUrls::class, $by))->invoke(null, (new Item())->forceFill($values));
 $without = [$open(['name' => 'Below a closed one']), $open(['name' => 'For nobody', 'roles' => []])];
 Illuminate\Support\Facades\Gate::policy(Item::class, DemoMemberPolicy::class);
-check($open(['name' => 'Free']) && ! $open(['name' => 'For nobody', 'roles' => []]), 'a rule that knows no visitors hides nothing from them');
+check(! $open(['name' => 'Free']) && $open(['name' => 'Free'], 'isOpenSuggestion') && ! $open(['name' => 'For nobody', 'roles' => []], 'isOpenSuggestion'), 'a rule for people with an account keeps visitors out, only suggestions are open all the same');
 Illuminate\Support\Facades\Gate::policy(Item::class, DemoPolicy::class);
-check($without === [true, false] && $open(['name' => 'Free']) && ! $open(['name' => 'Below a closed one']) && ! $open(['name' => 'Refused with a page']), 'an entry the plugin itself would not show to a visitor is not listed');
+check($without === [true, false] && $open(['name' => 'Free']) && ! $open(['name' => 'Below a closed one']) && ! $open(['name' => 'Refused with a page']) && ! $open(['name' => 'Below a closed one'], 'isOpenSuggestion'), 'an entry the plugin itself would not show to a visitor is not listed');
 
 // The report goes to IndexNow and nowhere else.
 [$status, $location, $before] = [307, 'http://10.0.0.9/inside', Http::recorded()->count()];
