@@ -155,7 +155,12 @@ class Client
         }
 
         try {
-            $response = Http::timeout(30)->post(self::ENDPOINT, [
+            // Nothing but the status is needed: a redirect is not followed and a long answer is cut off.
+            $response = Http::timeout(30)->withoutRedirecting()->withOptions(['decode_content' => false, 'progress' => function ($total, $loaded) {
+                if (max($total, $loaded) > 65536) {
+                    throw new \RuntimeException('The answer is too large.');
+                }
+            }])->post(self::ENDPOINT, [
                 'host' => $host,
                 'key' => $key,
                 'keyLocation' => $keyLocation,
@@ -302,16 +307,23 @@ class Client
     {
         // route() percent-encodes the brackets of an IPv6 host, url() does not.
         $url = (string) preg_replace('#^(https?://)%5B([0-9a-f:.]+)%5D#i', '$1[$2]', $url);
-        $root = rtrim(url('/'), '/');
         $site = self::siteRoot();
         $under = fn (string $base) => $url === $base || str_starts_with($url, $base.'/') || str_starts_with($url, $base.'?');
 
-        // Already moved: do not add the folder twice.
-        if ($root === $site || ! $under($root) || (str_starts_with($site, $root.'/') && $under($site))) {
-            return $url;
+        // Already moved: do not add the folder twice. The root of route() is percent-encoded as well, that of url() is not.
+        foreach ([url('/'), rescue(fn () => route('home'), '', false)] as $root) {
+            $root = rtrim((string) preg_replace('#^(https?://)%5B([0-9a-f:.]+)%5D#i', '$1[$2]', $root), '/');
+
+            if ($root === $site || (str_starts_with($site, $root.'/') && $under($site))) {
+                return $url;
+            }
+
+            if ($root !== '' && $under($root)) {
+                return $site.substr($url, strlen($root));
+            }
         }
 
-        return $site.substr($url, strlen($root));
+        return $url;
     }
 
     /**

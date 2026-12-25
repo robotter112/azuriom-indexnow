@@ -9,10 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- An address is requested exactly as it was checked.
+- The sitemap holds the addresses of the settings, however the request that builds it is written, also
+  for a site in a folder of its host.
+- Entries of the wiki, the forum and the suggestions are listed by the rule of the plugin itself: what a
+  visitor without an account may not open stays out, also below a closed category.
+- A page for some roles no longer slips into the sitemap while it is being saved, and its former address
+  is never reported.
+- An address is requested exactly as it was checked, and the report to IndexNow follows no redirect.
+
+### Changed
+
+- The sitemap needs less memory on sites with a large forum or wiki: only addresses are read, no texts.
 
 ### Fixed
 
+- A sitemap that could not be built no longer replaces the last good one, and a plugin that fails costs
+  only its own addresses.
 - Settings sent with a field missing no longer end in an error page.
 
 ## [2.4.1] - 2026-11-26

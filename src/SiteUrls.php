@@ -7,7 +7,9 @@ use Azuriom\Models\Post;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /** Every public address of this site, for sites without a sitemap. */
@@ -26,26 +28,57 @@ class SiteUrls
 
     /**
      * @return array<int, string>
+     *
+     * @throws \Throwable when the pages of the core cannot be read
      */
     public static function all(): array
     {
-        $urls = new Collection();
+        return self::atHome(function () {
+            $urls = new Collection();
 
-        self::addStaticRoutes($urls);
-        self::addPages($urls);
-        self::addPosts($urls);
-        self::addWiki($urls);
-        self::addForum($urls);
-        self::addChangelog($urls);
-        self::addSuggestions($urls);
-        self::addFromPlugins($urls);
+            self::addStaticRoutes($urls);
+            self::addPages($urls);
+            self::addPosts($urls);
 
-        $excluded = self::excluded();
+            // A plugin that fails costs only its own addresses.
+            foreach ([self::addWiki(...), self::addForum(...), self::addChangelog(...), self::addSuggestions(...)] as $add) {
+                try {
+                    $add($urls);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
 
-        // On the site's own address, since the list is cached for everyone. Others are left out.
-        return $urls->map(fn (string $url) => Client::onSiteRoot($url))->filter(fn (string $url) => Client::isOwnHost($url))
-            ->reject(fn (string $url) => isset($excluded[rtrim($url, '/')]))
-            ->unique()->take(self::MAX_URLS)->values()->all();
+            self::addFromPlugins($urls);
+
+            $excluded = self::excluded();
+            $root = Client::siteRoot();
+
+            // Below the site's own address, since the list is cached for everyone. Others are left out.
+            return $urls->map(fn (string $url) => Client::onSiteRoot($url))
+                ->filter(fn (string $url) => $url === $root || str_starts_with($url, $root.'/'))
+                ->reject(fn (string $url) => isset($excluded[rtrim($url, '/')]))
+                ->unique()->take(self::MAX_URLS)->values()->all();
+        });
+    }
+
+    /**
+     * Addresses made in here begin with the address of the site, however the one of the request is written.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    private static function atHome(callable $work): mixed
+    {
+        URL::forceRootUrl(Client::siteRoot());
+
+        try {
+            return $work();
+        } finally {
+            URL::forceRootUrl(null);
+        }
     }
 
     /**
@@ -81,6 +114,15 @@ class SiteUrls
      * @return array<string, string> address => W3C date
      */
     public static function dates(array $urls): array
+    {
+        return self::atHome(fn () => self::datesOf($urls));
+    }
+
+    /**
+     * @param  array<int, string>  $urls
+     * @return array<string, string>
+     */
+    private static function datesOf(array $urls): array
     {
         $now = now()->getTimestamp();
         $known = [];
@@ -254,12 +296,10 @@ class SiteUrls
             return;
         }
 
-        $categories = \Azuriom\Plugin\Wiki\Models\Category::enabled()
-            ->with('pages')
-            ->get()
-            ->filter(fn ($category) => empty($category->roles));
+        // Addresses only, not the text of every page.
+        $categories = \Azuriom\Plugin\Wiki\Models\Category::enabled()->with('pages:id,category_id,slug')->get();
 
-        foreach ($categories as $category) {
+        foreach ($categories->filter(fn ($category) => self::isOpen($category)) as $category) {
             // A category redirects to its first page.
             foreach ($category->pages as $page) {
                 $urls->push(route('wiki.pages.show', [$category->slug, $page->slug]));
@@ -273,20 +313,13 @@ class SiteUrls
             return;
         }
 
-        $forums = \Azuriom\Plugin\Forum\Models\Forum::where('is_private', false)
-            ->get()
-            ->filter(fn ($forum) => empty($forum->roles));
+        $forums = \Azuriom\Plugin\Forum\Models\Forum::where('is_private', false)->get()->filter(fn ($forum) => self::isOpen($forum));
 
         foreach ($forums as $forum) {
             $urls->push(route('forum.show', $forum->slug));
         }
 
-        $discussions = \Azuriom\Plugin\Forum\Models\Discussion::whereIn('forum_id', $forums->modelKeys())
-            ->latest('updated_at')
-            ->limit(self::MAX_URLS)
-            ->get();
-
-        foreach ($discussions as $discussion) {
+        foreach (\Azuriom\Plugin\Forum\Models\Discussion::whereIn('forum_id', $forums->modelKeys())->lazyByIdDesc(500)->take(self::MAX_URLS) as $discussion) {
             $urls->push(route('forum.discussions.show', $discussion));
         }
     }
@@ -308,12 +341,16 @@ class SiteUrls
             return;
         }
 
-        $suggestions = \Azuriom\Plugin\Suggest\Models\Suggestion::latest('updated_at')
-            ->limit(self::MAX_URLS)
-            ->get();
-
-        foreach ($suggestions as $suggestion) {
-            $urls->push(route('suggest.show', $suggestion));
+        foreach (\Azuriom\Plugin\Suggest\Models\Suggestion::query()->lazyByIdDesc(100)->take(self::MAX_URLS) as $suggestion) {
+            if (self::isOpen($suggestion)) {
+                $urls->push(route('suggest.show', $suggestion));
+            }
         }
+    }
+
+    /** Whether visitors without an account may open an entry of a plugin: no roles of its own, and nothing against it in the rule of the plugin. */
+    private static function isOpen(object $record): bool
+    {
+        return $record->roles === null && (Gate::getPolicyFor($record) === null || Gate::forUser(null)->allows('view', $record));
     }
 }

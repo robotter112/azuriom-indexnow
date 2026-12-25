@@ -57,9 +57,11 @@ class Reporter
 
     public static function changed(Model $record): void
     {
-        // The cached sitemap must not keep a page that was just hidden.
+        // The cached sitemap must not keep a page that was just hidden. Nor one that was listed between the page and its roles,
+        // which Azuriom stores after it.
         if ($record instanceof Post || $record instanceof Page) {
             Cache::forget('indexnow.sitemap');
+            app()->terminating(fn () => Cache::forget('indexnow.sitemap'));
         }
 
         if (! self::enabled()) {
@@ -318,7 +320,8 @@ class Reporter
             }
 
             if ($record instanceof Page) {
-                return $record->getOriginal('is_enabled') ? route('pages.show', $slug) : null;
+                // Still the roles from before the change.
+                return $record->getOriginal('is_enabled') && ! $record->roles()->exists() ? route('pages.show', $slug) : null;
             }
         } catch (Throwable) {
             return null;

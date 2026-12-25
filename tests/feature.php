@@ -46,8 +46,9 @@ function check(bool $ok, string $label): void
 // for an address (200 when not listed, 'down' when it cannot be reached): that is
 // what a visitor who is not logged in gets.
 $status = 200;
+$location = null; // where the endpoint sends the report on to
 $site = [];
-Http::fake(function ($request) use (&$status, &$site) {
+Http::fake(function ($request) use (&$status, &$site, &$location) {
     if (str_ends_with($request->url(), '/redirected.txt')) {
         return Http::response('', 302, ['Location' => url('/abcdef12.txt')]);
     }
@@ -80,7 +81,7 @@ Http::fake(function ($request) use (&$status, &$site) {
         return Http::response('', $answer);
     }
 
-    return Http::response('', $status);
+    return Http::response('', $status, $location !== null && $request->method() === 'POST' ? ['Location' => $location] : []);
 });
 
 // What one request reports: the lists sent to IndexNow when it ends.
@@ -267,9 +268,9 @@ $reported();
 
 // A request decides url(): its Host, a /index.php in the path, X-Forwarded-Proto.
 // Nothing IndexNow caches for everyone or reports may depend on that.
-$asRequest = function (string $address, callable $then) use ($app) {
+$asRequest = function (string $address, callable $then, string $script = '/index.php') use ($app) {
     $request = Illuminate\Http\Request::create($address, 'GET', [], [], [], [
-        'SCRIPT_NAME' => '/index.php', 'SCRIPT_FILENAME' => public_path('index.php'), 'PHP_SELF' => '/index.php',
+        'SCRIPT_NAME' => $script, 'SCRIPT_FILENAME' => public_path('index.php'), 'PHP_SELF' => $script,
     ]);
     $before = app('request');
     $app->instance('request', $request);
@@ -290,6 +291,18 @@ foreach (['http://evil.example/sitemap.xml', 'http://localhost/index.php/sitemap
     $urls = $asRequest($address, fn () => Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls());
     check($onSite($urls) && $onSite(Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls()), "the sitemap built for a request to $address lists only addresses of the site itself");
 }
+
+// The same for a site in a folder, where the way to it can be written in many ways.
+$configured = config('app.url');
+config(['app.url' => 'http://localhost/site']);
+foreach (['/x(1)/../site/index.php/sitemap.xml', '/{x}/../site/index.php/sitemap.xml'] as $path) {
+    Cache::forget('indexnow.sitemap');
+    $urls = $asRequest('http://localhost'.$path, fn () => Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls(), '/site/index.php');
+    check(count($urls) > 3 && collect($urls)->every(fn ($url) => preg_match('#^http://localhost/site(/(?!index\.php|\.\.)|$)#', $url) === 1), "in a folder the sitemap built for $path lists the addresses of the settings");
+}
+check($asRequest('http://localhost/x(1)/../site/index.php/news', fn () => Client::onSiteRoot(route('posts.index')), '/site/index.php') === 'http://localhost/site/news', 'and what is reported is moved there as well');
+config(['app.url' => $configured]);
+Cache::forget('indexnow.sitemap');
 
 Cache::forget('indexnow.reported.'.sha1(url('indexnow-demo')));
 Cache::forget('indexnow.reported.'.sha1(url('indexnow-demo')).'.checked');
@@ -334,6 +347,14 @@ $lock->get();
 check(Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls() === ['http://localhost/last-good'], 'while one build runs, others get the last list');
 $lock->release();
 check(in_array(Client::siteRoot().'/', Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls() ?? [], true) && ! Cache::has('indexnow.sitemap.failed'), 'a build that works replaces the list and clears its mark');
+// One that fails leaves the last good list as it is and waits.
+$good = Cache::get('indexnow.sitemap.last');
+Cache::forget('indexnow.sitemap');
+Illuminate\Support\Facades\Schema::rename('pages', 'pages_gone');
+$urls = Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls();
+Illuminate\Support\Facades\Schema::rename('pages_gone', 'pages');
+check(count($good) > 1 && $urls === $good && Cache::get('indexnow.sitemap.last') === $good && Cache::has('indexnow.sitemap.failed') && ! Cache::has('indexnow.sitemap'), 'a build that fails replaces nothing');
+Cache::forget('indexnow.sitemap.failed');
 $xml = view('indexnow::sitemap', ['urls' => ['http://localhost/a&b']])->render();
 check(str_starts_with($xml, '<?xml version="1.0" encoding="UTF-8"?>') && str_contains($xml, '<loc>http://localhost/a&amp;b</loc>'), 'the sitemap file starts with its XML declaration, also with short_open_tag on (ini: '.(int) ini_get('short_open_tag').')');
 
@@ -345,6 +366,39 @@ $reported();
 Cache::put('indexnow.sitemap', ['http://localhost/stale'], 3600);
 event('indexnow.submit', [[url('/knowledge/setup')]]);
 check(! Cache::has('indexnow.sitemap'), 'so does an address a plugin hands over');
+$reported();
+
+// Azuriom stores the roles of a page after the page: a list built in between does not stay.
+$page = Page::forceCreate(['title' => 'Staff', 'slug' => 'staff-room', 'description' => 'Staff', 'content' => '<p>Staff</p>', 'is_enabled' => true]);
+$between = Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls();
+$page->roles()->sync([$role->id]);
+$reported();
+check(in_array(route('pages.show', 'staff-room'), $between, true) && ! in_array(route('pages.show', 'staff-room'), Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls(), true), 'a page for some roles does not stay in a sitemap built while it was saved');
+// Opened for everyone under a new address, the one it had for some roles stays unknown.
+$page->forceFill(['slug' => 'open-room'])->save();
+$page->roles()->sync([]);
+check($reported() === [[route('pages.show', 'open-room')]], 'the former address of a page for some roles is never reported');
+$page->delete();
+$reported();
+
+// Entries of plugins are listed by the rule of the plugin for visitors without an account.
+final class DemoPolicy
+{
+    public function view(?User $user, Item $item): bool
+    {
+        return $item->name !== 'Below a closed one';
+    }
+}
+$open = fn (array $values) => (new ReflectionMethod(SiteUrls::class, 'isOpen'))->invoke(null, (new Item())->forceFill($values));
+$without = [$open(['name' => 'Below a closed one']), $open(['name' => 'For nobody', 'roles' => []])];
+Illuminate\Support\Facades\Gate::policy(Item::class, DemoPolicy::class);
+check($without === [true, false] && $open(['name' => 'Free']) && ! $open(['name' => 'Below a closed one']), 'an entry the plugin itself would not show to a visitor is not listed');
+
+// The report goes to IndexNow and nowhere else.
+[$status, $location, $before] = [307, 'http://10.0.0.9/inside', Http::recorded()->count()];
+$answer = Client::submitOne(url('/news'));
+[$status, $location] = [200, null];
+check(! $answer['ok'] && Http::recorded()->count() === $before + 1, 'a redirect of the endpoint is not followed');
 $reported();
 
 // A page opened by the visibility check never starts the next check.

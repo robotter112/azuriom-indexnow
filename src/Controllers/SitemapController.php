@@ -4,10 +4,10 @@ namespace Azuriom\Plugin\Indexnow\Controllers;
 
 use Azuriom\Http\Controllers\Controller;
 use Azuriom\Plugin\Indexnow\SiteUrls;
-use Azuriom\Plugin\Indexnow\UrlSource;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /** Optional sitemap for sites without a sitemap plugin, off by default. */
 class SitemapController extends Controller
@@ -34,7 +34,7 @@ class SitemapController extends Controller
 
     /**
      * The addresses of the sitemap, built by one request at most once per CACHE_MINUTES. A failed build is
-     * retried after ten minutes.
+     * retried after ten minutes, and the last good list stays until then.
      *
      * @return array<int, string>|null
      */
@@ -50,7 +50,7 @@ class SitemapController extends Controller
 
         $build = function () {
             Cache::put('indexnow.sitemap.failed', true, now()->addMinutes(10));
-            $urls = UrlSource::fromCore();
+            $urls = SiteUrls::all();
             Cache::forever('indexnow.sitemap.dates', SiteUrls::dates($urls));
             Cache::put('indexnow.sitemap', $urls, now()->addMinutes(self::CACHE_MINUTES));
             Cache::forever('indexnow.sitemap.last', $urls);
@@ -59,11 +59,12 @@ class SitemapController extends Controller
             return $urls;
         };
 
-        if (! Cache::getStore() instanceof LockProvider) {
-            return $build();
+        try {
+            $urls = Cache::getStore() instanceof LockProvider ? Cache::lock('indexnow.sitemap.build', 120)->get($build) : $build();
+        } catch (Throwable $e) {
+            report($e);
+            $urls = false;
         }
-
-        $urls = Cache::lock('indexnow.sitemap.build', 120)->get($build);
 
         return $urls === false ? Cache::get('indexnow.sitemap.last') : $urls;
     }
