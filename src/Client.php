@@ -301,7 +301,7 @@ class Client
     }
 
     /**
-     * An address built with url() or route() in this request, moved onto siteRoot().
+     * An address built with url() or route() in this request, or on APP_URL, moved onto siteRoot().
      */
     public static function onSiteRoot(string $url): string
     {
@@ -310,15 +310,13 @@ class Client
         $site = self::siteRoot();
         $under = fn (string $base) => $url === $base || str_starts_with($url, $base.'/') || str_starts_with($url, $base.'?');
 
-        // Already moved: do not add the folder twice. The root of route() is percent-encoded as well, that of url() is not.
-        foreach ([url('/'), rescue(fn () => route('home'), '', false)] as $root) {
+        // The root of route() is percent-encoded as well, that of url() is not, and a plugin may build on APP_URL itself.
+        foreach ([url('/'), rescue(fn () => route('home'), '', false), (string) config('app.url')] as $root) {
             $root = rtrim((string) preg_replace('#^(https?://)%5B([0-9a-f:.]+)%5D#i', '$1[$2]', $root), '/');
+            // Already moved: do not add the folder twice.
+            $moved = $root === $site || (str_starts_with($site, $root.'/') && $under($site));
 
-            if ($root === $site || (str_starts_with($site, $root.'/') && $under($site))) {
-                return $url;
-            }
-
-            if ($root !== '' && $under($root)) {
+            if ($root !== '' && ! $moved && $under($root)) {
                 return $site.substr($url, strlen($root));
             }
         }

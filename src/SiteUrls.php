@@ -190,7 +190,8 @@ class SiteUrls
             }
 
             foreach ((array) $answer as $url) {
-                if (is_string($url) && Client::isOwnHost($url = Client::onSiteRoot($url))) {
+                // One raw control character would make the whole sitemap unreadable.
+                if (is_string($url) && ! preg_match('/[\x00-\x20\x7F]/', $url) && Client::isOwnHost($url = Client::onSiteRoot($url))) {
                     $urls->push($url);
                 }
             }
@@ -330,7 +331,7 @@ class SiteUrls
             return;
         }
 
-        foreach (\Azuriom\Plugin\Changelog\Models\Category::enabled()->get() as $category) {
+        foreach (\Azuriom\Plugin\Changelog\Models\Category::enabled()->get()->filter(fn ($category) => self::isOpen($category)) as $category) {
             $urls->push(route('changelog.categories.show', $category));
         }
     }
@@ -351,6 +352,10 @@ class SiteUrls
     /** Whether visitors without an account may open an entry of a plugin: no roles of its own, and nothing against it in the rule of the plugin. */
     private static function isOpen(object $record): bool
     {
-        return $record->roles === null && (Gate::getPolicyFor($record) === null || Gate::forUser(null)->allows('view', $record));
+        try {
+            return $record->roles === null && (Gate::getPolicyFor($record) === null || Gate::forUser(null)->allows('view', $record));
+        } catch (\Throwable) {
+            return false; // a rule may also say no with a 404
+        }
     }
 }

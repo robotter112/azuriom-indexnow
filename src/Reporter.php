@@ -41,8 +41,13 @@ class Reporter
     /** @var array<string, true> */
     private static array $queue = [];
 
-    /** @var array<string, true> addresses handed over by other plugins (indexnow.submit) */
+    /** @var array<string, bool> addresses handed over by other plugins (indexnow.submit), and whether the sitemap listed them */
     private static array $handed = [];
+
+    /** Entries of other plugins the sitemap lists, and what closes them there for visitors. */
+    private const LISTED = '/^Azuriom\\\\Plugin\\\\(Wiki|Forum|Changelog|Suggest)\\\\Models\\\\(Category|Page|Forum|Discussion|Suggestion)\z/';
+
+    private const CLOSING = ['roles', 'is_enabled', 'is_private', 'category_id', 'forum_id', 'parent_id'];
 
     private static bool $flushing = false;
 
@@ -64,6 +69,10 @@ class Reporter
             $urls = rescue(fn () => array_map(fn (string $slug) => route($route, $slug), array_filter([$record->slug, $record->getOriginal('slug')])), [], false);
             self::unlist($urls);
             app()->terminating(fn () => self::unlist($urls));
+        } elseif (preg_match(self::LISTED, $record::class) && (! $record->exists || $record->wasChanged(self::CLOSING))) {
+            // Closing one can close everything below it, so no list of before stands in for the new one.
+            self::unlist([]);
+            Cache::forget('indexnow.sitemap.last');
         }
 
         if (! self::enabled()) {
@@ -111,6 +120,8 @@ class Reporter
      */
     public static function unlist(array $urls): void
     {
+        // A list that is being built right now is not stored.
+        Cache::forever('indexnow.sitemap.mark', Str::random(16));
         Cache::forget('indexnow.sitemap');
 
         $urls = array_map(fn (string $url) => Client::onSiteRoot($url), array_filter($urls, 'is_string'));
@@ -119,6 +130,26 @@ class Reporter
         if (is_array($last) && array_intersect($urls, $last) !== []) {
             Cache::forever('indexnow.sitemap.last', array_values(array_diff($last, $urls)));
         }
+    }
+
+    /**
+     * Addresses another plugin hands over because they changed or are gone. It may do so before its change is stored, so the
+     * sitemap lets go of them once more after the response.
+     *
+     * @param  array<int, mixed>  $urls
+     */
+    public static function handedOver(array $urls): void
+    {
+        $listed = array_flip(array_filter((array) Cache::get('indexnow.sitemap.last', []), 'is_string'));
+
+        foreach (array_filter($urls, 'is_string') as $url) {
+            $url = Client::onSiteRoot($url);
+            self::$handed[$url] = (self::$handed[$url] ?? false) || isset($listed[$url]);
+        }
+
+        self::unlist($urls);
+        app()->terminating(fn () => self::unlist($urls));
+        self::queue($urls);
     }
 
     /**
@@ -137,9 +168,8 @@ class Reporter
 
     /**
      * @param  array<int, mixed>  $urls
-     * @param  bool  $handed  handed over by another plugin, which IndexNow cannot check by rules
      */
-    public static function queue(array $urls, bool $handed = false): void
+    public static function queue(array $urls): void
     {
         if (! self::enabled()) {
             return;
@@ -148,7 +178,7 @@ class Reporter
         $excluded = SiteUrls::excluded();
 
         foreach ($urls as $url) {
-            if (is_string($url) && $url !== '') {
+            if (is_string($url) && $url !== '' && ! preg_match('/[\x00-\x20\x7F]/', $url)) {
                 $url = Client::onSiteRoot($url);
 
                 if (isset($excluded[rtrim($url, '/')])) {
@@ -156,10 +186,6 @@ class Reporter
                 }
 
                 self::$queue[$url] = true;
-
-                if ($handed) {
-                    self::$handed[$url] = true;
-                }
             }
         }
 
@@ -215,10 +241,11 @@ class Reporter
 
     /**
      * The addresses visitors without login get as a page (200) or as gone (404, 410). If the site cannot
-     * reach itself, the rules decide; handed-over addresses then stay out.
+     * reach itself, the rules decide; handed-over addresses then stay out. One of those is only told to be gone
+     * when it was known: a draft answers 404 as well, and nobody has heard of it.
      *
      * @param  array<int, string>  $urls
-     * @param  array<string, true>  $handed
+     * @param  array<string, bool>  $handed
      * @return array<int, string>
      */
     public static function visible(array $urls, array $handed = []): array
@@ -232,6 +259,12 @@ class Reporter
             $keep = $status === null
                 ? ! isset($handed[$url]) && ! self::underMaintenance($url)
                 : in_array($status, self::REPORTABLE, true);
+
+            if ($keep && isset($handed[$url])) {
+                $known = 'indexnow.known.'.sha1($url);
+                $status === 200 && Cache::put($known, true, now()->addYear());
+                $keep = $status === 200 || $handed[$url] || Cache::has($known);
+            }
 
             if ($keep) {
                 $kept[] = $url;

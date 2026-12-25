@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   visitor without an account may not open stays out, also below a closed category.
 - A page for some roles no longer slips into the sitemap while it is being saved, and its former address
   is never reported.
+- A wiki category, a forum or a suggestion that is closed or deleted leaves the sitemap at once, with all
+  that is below it. A list that was being built meanwhile is not kept.
+- An address a plugin hands over that answers 404 is only reported when IndexNow knew it before, so no draft
+  is ever announced.
 - An address is requested exactly as it was checked, and the report to IndexNow follows no redirect.
 
 ### Changed
@@ -23,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Addresses other plugins build on `APP_URL` stay in the sitemap on sites that were moved to https after the
+  installation.
+- An address with a control character no longer makes the whole sitemap unreadable.
 - A sitemap that could not be built no longer replaces the last good one, and a plugin that fails costs
   only its own addresses.
 - Settings sent with a field missing no longer end in an error page.

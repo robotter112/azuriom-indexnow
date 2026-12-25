@@ -88,6 +88,10 @@ Event::listen('indexnow.exclude', fn () => [route('posts.index')]);
 Route::get('/draft', ['uses' => MyController::class.'@show', 'sitemap' => false]);
 ```
 
+Hand over an address only while visitors can open it, or could until now. One
+that answers 404 and that IndexNow has never seen is left out: a draft answers
+that way as well, and nobody should hear of it.
+
 State a date only if it is true. Google stops trusting the dates of a site whose
 dates move without a change, so a page without a known date goes without one.
 

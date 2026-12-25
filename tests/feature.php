@@ -184,6 +184,23 @@ check(! in_array(url('/knowledge'), $all, true) && in_array(url('/knowledge/setu
 event('indexnow.submit', [[url('/knowledge'), url('/knowledge/setup')]]);
 check($reported() === [[url('/knowledge/setup')]], 'an excluded page is not reported either');
 
+// Gone is only told about what somebody can have heard of: a draft answers 404 to visitors as well.
+$site[url('/knowledge/a-draft')] = 404;
+event('indexnow.submit', [[url('/knowledge/a-draft')]]);
+check($reported() === [], 'an address nobody has heard of is not told to be gone');
+$site[url('/knowledge/setup')] = 404;
+event('indexnow.submit', [[url('/knowledge/setup')]]);
+check($reported() === [[url('/knowledge/setup')]], 'one that was reported before is');
+unset($site[url('/knowledge/setup')]);
+$site[url('/knowledge/only-listed')] = 410;
+Cache::forever('indexnow.sitemap.last', [url('/knowledge/only-listed')]);
+event('indexnow.submit', [[url('/knowledge/only-listed')]]);
+event('indexnow.submit', [[url('/knowledge/only-listed')]]);
+check($reported() === [[url('/knowledge/only-listed')]], 'and so is one the sitemap listed');
+event('indexnow.submit', [[url('/knowledge/setup')."\x01", url('/knowledge/setup').' x']]);
+Event::listen('indexnow.urls', fn () => [url('/knowledge/typed')."\x01"]);
+check($reported() === [] && preg_grep('/typed/', SiteUrls::all()) === [], 'an address with a control character or a space is none');
+
 // --- only what a visitor who is not logged in can open -------------------------
 
 $site[route('posts.show', 'login-post')] = 302;
@@ -368,6 +385,33 @@ event('indexnow.submit', [[url('/knowledge/setup')]]);
 check(! Cache::has('indexnow.sitemap'), 'so does an address a plugin hands over');
 $reported();
 
+// Nor does a list during whose making something was taken off the site.
+Cache::forget('indexnow.sitemap');
+Cache::forever('indexnow.sitemap.last', ['http://localhost/last-good', url('/knowledge/taken-off')]);
+$taken = false;
+Event::listen('indexnow.urls', function () use (&$taken) {
+    $taken || Reporter::unlist([url('/knowledge/taken-off')]);
+    $taken = true;
+
+    return [];
+});
+$urls = Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls();
+check($urls === ['http://localhost/last-good'] && ! Cache::has('indexnow.sitemap'), 'a list something was taken off the site during is not stored');
+check(count(Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls() ?? []) > 1 && Cache::has('indexnow.sitemap'), 'the next one is');
+
+// Closing a part of the forum closes what is below it, so the list goes as a whole; a post of a visitor changes nothing there.
+eval('namespace Azuriom\Plugin\Forum\Models; class Forum extends \Illuminate\Database\Eloquent\Model { protected $guarded = []; } class Post extends Forum {}');
+$saved = function (string $class, array $change) {
+    $record = (new ('Azuriom\\Plugin\\Forum\\Models\\'.$class))->setRawAttributes(['id' => 1, 'name' => 'A', 'roles' => null], true);
+    $record->exists = true;
+    $record->forceFill($change)->syncChanges();
+    Reporter::changed($record);
+
+    return Cache::has('indexnow.sitemap') && Cache::has('indexnow.sitemap.last');
+};
+check($saved('Post', ['roles' => '[]']) && $saved('Forum', ['name' => 'B']) && ! $saved('Forum', ['roles' => '[]']), 'closing a part of the forum drops the sitemap, other changes do not');
+$reported();
+
 // Azuriom stores the roles of a page after the page: a list built in between does not stay.
 $page = Page::forceCreate(['title' => 'Staff', 'slug' => 'staff-room', 'description' => 'Staff', 'content' => '<p>Staff</p>', 'is_enabled' => true]);
 $between = Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls();
@@ -390,13 +434,15 @@ final class DemoPolicy
 {
     public function view(?User $user, Item $item): bool
     {
+        abort_if($item->name === 'Refused with a page', 404);
+
         return $item->name !== 'Below a closed one';
     }
 }
 $open = fn (array $values) => (new ReflectionMethod(SiteUrls::class, 'isOpen'))->invoke(null, (new Item())->forceFill($values));
 $without = [$open(['name' => 'Below a closed one']), $open(['name' => 'For nobody', 'roles' => []])];
 Illuminate\Support\Facades\Gate::policy(Item::class, DemoPolicy::class);
-check($without === [true, false] && $open(['name' => 'Free']) && ! $open(['name' => 'Below a closed one']), 'an entry the plugin itself would not show to a visitor is not listed');
+check($without === [true, false] && $open(['name' => 'Free']) && ! $open(['name' => 'Below a closed one']) && ! $open(['name' => 'Refused with a page']), 'an entry the plugin itself would not show to a visitor is not listed');
 
 // The report goes to IndexNow and nowhere else.
 [$status, $location, $before] = [307, 'http://10.0.0.9/inside', Http::recorded()->count()];
@@ -489,6 +535,12 @@ $admin->index();
 check(setting('indexnow.site') === null, 'opening the admin page stores nothing (a GET changes nothing)');
 Azuriom\Models\Setting::updateSettings(['indexnow.key' => null]);
 Setting::updateSettings(['indexnow.key' => Client::generateKey()]);
+
+// The certificate came after the installation: APP_URL still says http, and some plugins build on it.
+$stored('https://localhost');
+$moved = $asRequest('https://localhost/news', fn () => [Client::onSiteRoot('http://localhost/knowledge/x'), Client::onSiteRoot('https://localhost/knowledge/x'), Client::onSiteRoot('http://elsewhere.example/x')]);
+$stored(null);
+check($moved === ['https://localhost/knowledge/x', 'https://localhost/knowledge/x', 'http://elsewhere.example/x'], 'an address built on APP_URL counts as one of the site, whatever the request looks like');
 
 // --- the admin page ------------------------------------------------------------
 
