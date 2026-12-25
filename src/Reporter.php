@@ -178,7 +178,7 @@ class Reporter
         $excluded = SiteUrls::excluded();
 
         foreach ($urls as $url) {
-            if (is_string($url) && $url !== '' && ! preg_match('/[\x00-\x20\x7F]/', $url)) {
+            if (is_string($url) && Client::isAddress($url)) {
                 $url = Client::onSiteRoot($url);
 
                 if (isset($excluded[rtrim($url, '/')])) {

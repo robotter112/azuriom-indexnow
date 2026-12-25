@@ -197,7 +197,7 @@ Cache::forever('indexnow.sitemap.last', [url('/knowledge/only-listed')]);
 event('indexnow.submit', [[url('/knowledge/only-listed')]]);
 event('indexnow.submit', [[url('/knowledge/only-listed')]]);
 check($reported() === [[url('/knowledge/only-listed')]], 'and so is one the sitemap listed');
-event('indexnow.submit', [[url('/knowledge/setup')."\x01", url('/knowledge/setup').' x']]);
+event('indexnow.submit', [[url('/knowledge/setup')."\x01", url('/knowledge/setup').' x', url('/knowledge/setup')."\u{FFFE}", url('/knowledge/setup')."\xE9"]]);
 Event::listen('indexnow.urls', fn () => [url('/knowledge/typed')."\x01"]);
 check($reported() === [] && preg_grep('/typed/', SiteUrls::all()) === [], 'an address with a control character or a space is none');
 
@@ -439,8 +439,18 @@ final class DemoPolicy
         return $item->name !== 'Below a closed one';
     }
 }
+// The rule of Suggest 1.6: its pages are for everybody, but the rule only takes people with an account.
+final class DemoMemberPolicy
+{
+    public function view(User $user, Item $item): bool
+    {
+        return true;
+    }
+}
 $open = fn (array $values) => (new ReflectionMethod(SiteUrls::class, 'isOpen'))->invoke(null, (new Item())->forceFill($values));
 $without = [$open(['name' => 'Below a closed one']), $open(['name' => 'For nobody', 'roles' => []])];
+Illuminate\Support\Facades\Gate::policy(Item::class, DemoMemberPolicy::class);
+check($open(['name' => 'Free']) && ! $open(['name' => 'For nobody', 'roles' => []]), 'a rule that knows no visitors hides nothing from them');
 Illuminate\Support\Facades\Gate::policy(Item::class, DemoPolicy::class);
 check($without === [true, false] && $open(['name' => 'Free']) && ! $open(['name' => 'Below a closed one']) && ! $open(['name' => 'Refused with a page']), 'an entry the plugin itself would not show to a visitor is not listed');
 

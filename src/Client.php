@@ -357,6 +357,14 @@ class Client
     }
 
     /**
+     * Whether a text can be an address in a sitemap: one character XML does not take makes all of it unreadable.
+     */
+    public static function isAddress(string $url): bool
+    {
+        return preg_match('/^[^\x{00}-\x{20}\x{7F}\x{FFFE}\x{FFFF}]+\z/u', $url) === 1;
+    }
+
+    /**
      * The host an IndexNow submission is for - no scheme, no path.
      */
     public static function hostFor(string $url): string

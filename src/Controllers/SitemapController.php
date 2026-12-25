@@ -54,15 +54,24 @@ class SitemapController extends Controller
             $urls = SiteUrls::all();
             $dates = SiteUrls::dates($urls);
             Cache::forget('indexnow.sitemap.failed');
-
             // Something was taken off the site while the list was built: it may stand in it. The next request builds a new one.
-            if (Cache::get('indexnow.sitemap.mark') !== $mark) {
+            $old = fn () => Cache::get('indexnow.sitemap.mark') !== $mark;
+
+            if ($old()) {
                 return false;
             }
 
             Cache::forever('indexnow.sitemap.dates', $dates);
             Cache::put('indexnow.sitemap', $urls, now()->addMinutes(self::CACHE_MINUTES));
             Cache::forever('indexnow.sitemap.last', $urls);
+
+            // Or in the moment it was stored.
+            if ($old()) {
+                Cache::forget('indexnow.sitemap');
+                Cache::forget('indexnow.sitemap.last');
+
+                return false;
+            }
 
             return $urls;
         };

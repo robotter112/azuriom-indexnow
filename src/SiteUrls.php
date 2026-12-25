@@ -190,8 +190,7 @@ class SiteUrls
             }
 
             foreach ((array) $answer as $url) {
-                // One raw control character would make the whole sitemap unreadable.
-                if (is_string($url) && ! preg_match('/[\x00-\x20\x7F]/', $url) && Client::isOwnHost($url = Client::onSiteRoot($url))) {
+                if (is_string($url) && Client::isAddress($url) && Client::isOwnHost($url = Client::onSiteRoot($url))) {
                     $urls->push($url);
                 }
             }
@@ -349,11 +348,17 @@ class SiteUrls
         }
     }
 
-    /** Whether visitors without an account may open an entry of a plugin: no roles of its own, and nothing against it in the rule of the plugin. */
+    /**
+     * Whether visitors without an account may open an entry of a plugin: no roles of its own, and nothing against it in the
+     * rule of the plugin. A rule that only takes people with an account says nothing about visitors.
+     */
     private static function isOpen(object $record): bool
     {
         try {
-            return $record->roles === null && (Gate::getPolicyFor($record) === null || Gate::forUser(null)->allows('view', $record));
+            $policy = Gate::getPolicyFor($record);
+            $guest = $policy !== null && method_exists($policy, 'view') ? (new \ReflectionMethod($policy, 'view'))->getParameters()[0] ?? null : null;
+
+            return $record->roles === null && (! $guest?->allowsNull() || Gate::forUser(null)->allows('view', $record));
         } catch (\Throwable) {
             return false; // a rule may also say no with a 404
         }
