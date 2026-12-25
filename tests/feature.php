@@ -307,6 +307,10 @@ check($reported() === [[url('indexnow-demo')]], 'other spellings of the site\'s 
 
 check(! Client::isOwnHost(Client::siteRoot().':8099/sitemap.xml') && ! Client::isOwnHost('file://'.parse_url(Client::siteRoot(), PHP_URL_HOST).'/etc/passwd')
     && Client::isOwnHost(Client::siteRoot().'/sitemap.xml'), 'another port of the site\'s own name is not the site');
+// Laravel would take {…} for a placeholder and leave it out: what remains is another host.
+$before = Http::recorded()->count();
+Client::fetch('http://{@localhost/}10.0.0.5/x', 1024, 5);
+check(parse_url(Http::recorded()->slice($before)->first()[0]->url(), PHP_URL_HOST) === 'localhost', 'an address is asked for as it is written, on the host that was checked');
 file_put_contents(public_path('abcdef12.txt'), 'abcdef12');
 $verified = Client::verifyKeyFile('abcdef12', url('/redirected.txt'));
 @unlink(public_path('abcdef12.txt'));

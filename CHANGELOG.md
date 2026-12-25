@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- An address is requested exactly as it was checked.
+
+### Fixed
+
+- Settings sent with a field missing no longer end in an error page.
+
 ## [2.4.1] - 2026-11-26
 
 ### Added

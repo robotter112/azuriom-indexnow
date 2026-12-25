@@ -143,7 +143,7 @@ class AdminController extends Controller
         $sitemapBefore = setting('indexnow.sitemap') ?: UrlSource::defaultSitemapUrl();
 
         Setting::updateSettings([
-            'indexnow.sitemap' => $validated['sitemap'] ?: null,
+            'indexnow.sitemap' => ($validated['sitemap'] ?? null) ?: null,
             'indexnow.auto' => $request->boolean('auto') ? '1' : '0',
             'indexnow.serve_sitemap' => $request->boolean('serve_sitemap') ? '1' : '0',
         ]);

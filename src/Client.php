@@ -91,6 +91,9 @@ class Client
             $options['stream'] = true;
         }
 
+        // The address as it is written: Laravel takes {…} for a placeholder and leaves it out, which can change the host.
+        $url = strtr($url, ['{' => '%7B', '}' => '%7D']);
+
         try {
             $response = Http::timeout($seconds)->withHeaders($headers)->withOptions($options)->get($url);
         } catch (\Throwable $e) {
