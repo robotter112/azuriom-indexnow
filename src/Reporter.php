@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -26,8 +27,11 @@ class Reporter
     /** Addresses opened per report; beyond that only the rules decide. */
     public const MAX_CHECKS = 25;
 
-    /** A plugin page is opened for the check at most once per CHECK_PAUSE, whatever it answered; an address handed over is told once in that time. */
+    /** A plugin page is opened for the check at most once per CHECK_PAUSE, whatever it answered. */
     public const CHECK_PAUSE = 600;
+
+    /** An address handed over is told at most so many times in that time. */
+    public const MOST_TOLD = 5;
 
     /** Seconds a report may spend opening addresses. */
     public const CHECK_BUDGET = 10;
@@ -290,8 +294,8 @@ class Reporter
                 $known = 'indexnow.known.'.sha1($url);
                 $status === 200 && Cache::put($known, true, now()->addYear());
                 $keep = $status === 200 || $handed[$url] || Cache::has($known);
-                // The same is told once in a while: a plugin may hand over an address each time a user changes something.
-                $keep = $keep && Cache::add('indexnow.told.'.sha1($status.$url), true, self::CHECK_PAUSE);
+                // Not without end: a plugin may hand over an address each time a user changes something.
+                $keep = $keep && RateLimiter::attempt('indexnow.told.'.sha1($url), self::MOST_TOLD, fn () => true, self::CHECK_PAUSE);
             }
 
             if ($keep) {

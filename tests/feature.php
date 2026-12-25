@@ -182,10 +182,13 @@ Event::listen('indexnow.exclude', fn () => [url('/knowledge/')]);
 $all = SiteUrls::all();
 check(! in_array(url('/knowledge'), $all, true) && in_array(url('/knowledge/setup'), $all, true), 'a page named by indexnow.exclude (noindex) leaves the sitemap, nothing else does');
 event('indexnow.submit', [[url('/knowledge'), url('/knowledge/setup')]]);
-check($reported() === [], 'an address handed over again and again is told once in ten minutes, an excluded one never');
-Cache::forget('indexnow.told.'.sha1('200'.url('/knowledge/setup')));
-event('indexnow.submit', [[url('/knowledge'), url('/knowledge/setup')]]);
-check($reported() === [[url('/knowledge/setup')]], 'after that it is told again');
+check($reported() === [[url('/knowledge/setup')]], 'an excluded page is not reported either');
+$told = [];
+for ($i = 0; $i < 6; $i++) {
+    event('indexnow.submit', [[url('/knowledge/often')]]);
+    $told[] = count($reported());
+}
+check($told === [1, 1, 1, 1, 1, 0], 'an address handed over again and again is told five times in ten minutes');
 
 // Gone is only told about what somebody can have heard of: a draft answers 404 to visitors as well.
 $site[url('/knowledge/a-draft')] = 404;
