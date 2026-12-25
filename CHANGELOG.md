@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-25
+
 ### Security
 
 - The sitemap holds the addresses of the settings, however the request that builds it is written, also
@@ -25,8 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The sitemap needs less memory on sites with a large forum or wiki: only addresses are read, no texts.
 - An address another plugin hands over again and again is reported five times in ten minutes at most, so
-  it cannot use up what IndexNow takes from the site. Thousands handed over at once, as by an import, no longer slow it
-  down.
+  it cannot use up what IndexNow takes from the site. Thousands handed over at once, as by an import, no
+  longer slow the site down.
 
 ### Fixed
 
