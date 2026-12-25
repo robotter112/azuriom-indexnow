@@ -48,7 +48,7 @@ class IndexnowServiceProvider extends BasePluginServiceProvider
         // Other plugins report addresses with event('indexnow.submit', [[$url, ...]]).
         Event::listen('indexnow.submit', function ($urls) {
             // and list addresses with the event indexnow.urls.
-            Cache::forget('indexnow.sitemap');
+            Reporter::unlist(is_array($urls) ? $urls : []);
 
             if (is_array($urls)) {
                 Reporter::queue($urls, handed: true);

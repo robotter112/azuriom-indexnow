@@ -373,6 +373,10 @@ $page = Page::forceCreate(['title' => 'Staff', 'slug' => 'staff-room', 'descript
 $between = Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls();
 $page->roles()->sync([$role->id]);
 $reported();
+Cache::put('indexnow.sitemap.failed', true, 60);
+$fallback = Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls();
+Cache::forget('indexnow.sitemap.failed');
+check(count($fallback) > 1 && ! in_array(route('pages.show', 'staff-room'), $fallback, true), 'nor in the last good one that stands in for it');
 check(in_array(route('pages.show', 'staff-room'), $between, true) && ! in_array(route('pages.show', 'staff-room'), Azuriom\Plugin\Indexnow\Controllers\SitemapController::urls(), true), 'a page for some roles does not stay in a sitemap built while it was saved');
 // Opened for everyone under a new address, the one it had for some roles stays unknown.
 $page->forceFill(['slug' => 'open-room'])->save();

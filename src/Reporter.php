@@ -57,11 +57,13 @@ class Reporter
 
     public static function changed(Model $record): void
     {
-        // The cached sitemap must not keep a page that was just hidden. Nor one that was listed between the page and its roles,
-        // which Azuriom stores after it.
+        // The sitemap must not keep a page that was just hidden. Nor one that was listed between the page and its roles, which
+        // Azuriom stores after it.
         if ($record instanceof Post || $record instanceof Page) {
-            Cache::forget('indexnow.sitemap');
-            app()->terminating(fn () => Cache::forget('indexnow.sitemap'));
+            $route = $record instanceof Post ? 'posts.show' : 'pages.show';
+            $urls = rescue(fn () => array_map(fn (string $slug) => route($route, $slug), array_filter([$record->slug, $record->getOriginal('slug')])), [], false);
+            self::unlist($urls);
+            app()->terminating(fn () => self::unlist($urls));
         }
 
         if (! self::enabled()) {
@@ -99,6 +101,23 @@ class Reporter
 
         if ($plugin !== null && $plugin !== 'indexnow') {
             self::queueOncePerPause(SiteUrls::pluginPages($plugin));
+        }
+    }
+
+    /**
+     * The sitemap is built anew. The last good one stands in for it until then, without these addresses.
+     *
+     * @param  array<int, mixed>  $urls
+     */
+    public static function unlist(array $urls): void
+    {
+        Cache::forget('indexnow.sitemap');
+
+        $urls = array_map(fn (string $url) => Client::onSiteRoot($url), array_filter($urls, 'is_string'));
+        $last = Cache::get('indexnow.sitemap.last');
+
+        if (is_array($last) && array_intersect($urls, $last) !== []) {
+            Cache::forever('indexnow.sitemap.last', array_values(array_diff($last, $urls)));
         }
     }
 
