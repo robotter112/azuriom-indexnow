@@ -12,11 +12,11 @@ set -eu
 
 PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${1:-$(mktemp -d)}
-VERSION=${AZURIOM_VERSION:-1.2.14}
+VERSION=${AZURIOM_VERSION:-1.2.15}
 # SHA-256 of the official package. Another version needs its own (AZURIOM_SHA256): without a
 # known checksum nothing is downloaded, let alone installed.
-if [ "$VERSION" = "1.2.14" ]; then
-    SHA256=${AZURIOM_SHA256:-2a6fea3e21e6473188e76d377bda886b718174a65141039cc369b107fa7d2800}
+if [ "$VERSION" = "1.2.15" ]; then
+    SHA256=${AZURIOM_SHA256:-73bf0e5e79fb181f7a2e865d0d1d66f83e494fff2f019886011e570bddf7ae29}
 else
     SHA256=${AZURIOM_SHA256:?AZURIOM_SHA256 is needed for Azuriom $VERSION}
 fi
