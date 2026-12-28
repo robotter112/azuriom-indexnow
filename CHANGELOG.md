@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The admin page names everyone who takes part in IndexNow today: Yep, Amazon and the Internet Archive have
   joined Bing, Yandex, Seznam and Naver. They were told all along, as every report is shared among them.
 - The package comes without the comments of the source and is smaller for it. The commented source is on GitHub.
+- The package names its number in the Azuriom market. Azuriom goes by it when it looks for new versions, so
+  updates are offered also on a site where the files were put in place by hand.
 
 ## [2.4.2] - 2026-12-25
 

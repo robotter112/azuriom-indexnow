@@ -3,7 +3,7 @@
     "name": "IndexNow",
     "description": "Tells Bing, Yandex, Naver and others right away when a page changes, instead of waiting for the next crawl. One button to set up.",
     "version": "2.4.3",
-    "url": "https://github.com/Robotter112/azuriom-indexnow",
+    "url": "https://market.azuriom.com/resources/233",
     "authors": [
         "Robotter112"
     ],
@@ -11,5 +11,6 @@
     "providers": [
         "\\Azuriom\\Plugin\\Indexnow\\Providers\\IndexnowServiceProvider",
         "\\Azuriom\\Plugin\\Indexnow\\Providers\\RouteServiceProvider"
-    ]
+    ],
+    "apiId": 233
 }
