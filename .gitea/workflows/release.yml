@@ -22,8 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Run the tests in a fresh Azuriom
-        run: sh tests/ci.sh "$RUNNER_TEMP"
+      - name: Run the tests in a fresh Azuriom, on the package as it goes out
+        run: |
+          php .gitea/package.php HEAD "$RUNNER_TEMP/package"
+          cp -R tests "$RUNNER_TEMP/package/tests"
+          sh "$RUNNER_TEMP/package/tests/ci.sh" "$RUNNER_TEMP/work"
 
   release:
     needs: tests
@@ -49,9 +52,8 @@ jobs:
           git fetch --force --tags origin
           # The package is built from the commit the tests ran on, not from one the tag was moved to since.
           if [ "$(git rev-parse "$TAG^{commit}")" != "$(git rev-parse HEAD)" ]; then echo "The tag no longer points at the tested commit."; exit 1; fi
-          # Nothing internal goes out, whatever .gitattributes may have forgotten.
-          if git archive --format=tar "$TAG" | tar -t | grep -E '^(\.git|tests/|market/|CLAUDE\.md|ROADMAP\.md|ADMIN-DESIGN\.md|SECURITY-RULES\.md)'; then echo "Internal files in the package."; exit 1; fi
-          git archive --format=zip -o "indexnow-${TAG#v}.zip" "$TAG"
+          # Without comments, and nothing internal goes out, whatever .gitattributes may have forgotten.
+          php .gitea/package.php "$TAG" "$RUNNER_TEMP/package" "indexnow-${TAG#v}.zip"
           git tag -l --format='%(contents:subject)' "$TAG" > title.txt
           git tag -l --format='%(contents:body)' "$TAG" > notes.txt
           node .gitea/release.js "indexnow-${TAG#v}.zip"

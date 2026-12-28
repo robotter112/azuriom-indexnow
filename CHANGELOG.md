@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.3] - 2026-12-28
+
+### Changed
+
+- The admin page names everyone who takes part in IndexNow today: Yep, Amazon and the Internet Archive have
+  joined Bing, Yandex, Seznam and Naver. They were told all along, as every report is shared among them.
+- The package comes without the comments of the source and is smaller for it. The commented source is on GitHub.
+
 ## [2.4.2] - 2026-12-25
 
 ### Security

@@ -25,5 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Run the tests in a fresh Azuriom
-        run: sh tests/ci.sh "$RUNNER_TEMP"
+      - name: Run the tests in a fresh Azuriom, on the package as it goes out
+        run: |
+          php .gitea/package.php HEAD "$RUNNER_TEMP/package"
+          cp -R tests "$RUNNER_TEMP/package/tests"
+          sh "$RUNNER_TEMP/package/tests/ci.sh" "$RUNNER_TEMP/work"

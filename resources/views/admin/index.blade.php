@@ -159,8 +159,11 @@
                 <div class="card-body">
                     <h2 class="h5 fw-bold mb-2">{{ trans('indexnow::admin.engines') }}</h2>
                     <ul class="list-group list-group-flush">
-                        <li class="list-group-item bg-transparent px-0 d-flex align-items-center gap-3"><span class="flex-grow-1 fw-semibold">Bing, Yandex, Seznam, Naver</span><span class="badge rounded-pill bg-success-subtle text-success-emphasis">{{ trans('indexnow::admin.instant') }}</span></li>
-                        <li class="list-group-item bg-transparent px-0 d-flex align-items-center gap-3"><span class="flex-grow-1 fw-semibold">Google</span><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ trans('indexnow::admin.via-sitemap') }}</span></li>
+                        <li class="list-group-item bg-transparent px-0">
+                            <span class="d-flex flex-wrap align-items-center gap-2"><span class="flex-grow-1 fw-semibold">IndexNow</span><span class="badge rounded-pill bg-success-subtle text-success-emphasis">{{ trans('indexnow::admin.instant') }}</span></span>
+                            <span class="d-block small text-body-secondary mt-1">Bing, Yandex, Seznam, Naver, Yep, Amazon, Internet Archive</span>
+                        </li>
+                        <li class="list-group-item bg-transparent px-0 d-flex flex-wrap align-items-center gap-2"><span class="flex-grow-1 fw-semibold">Google</span><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ trans('indexnow::admin.via-sitemap') }}</span></li>
                     </ul>
                 </div>
             </div>

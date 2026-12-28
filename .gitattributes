@@ -4,3 +4,4 @@
 /.gitattributes export-ignore
 /.gitea export-ignore
 /MARKET-RULES.md export-ignore
+/market export-ignore

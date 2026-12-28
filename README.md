@@ -1,11 +1,11 @@
-<img width="2000" height="1000" alt="cover" src="https://github.com/user-attachments/assets/08f78091-8a6c-40c1-a289-e41e053504dd" />
+<img width="2000" height="1000" alt="IndexNow: you press save, the search engines know" src="https://raw.githubusercontent.com/Robotter112/azuriom-indexnow/main/market/cover.png">
 
 # IndexNow
 
 An [Azuriom](https://azuriom.com) plugin that tells search engines a page changed
 **the moment it changes**, instead of waiting for them to come around.
 
-**Bing, Yandex, Seznam and Naver take part. Google does not** — there a sitemap
+**Bing, Yandex, Seznam, Naver, Yep, Amazon and the Internet Archive take part. Google does not** — there a sitemap
 remains the way, and this plugin is a good companion to whichever SEO or sitemap
 plugin you already run.
 
