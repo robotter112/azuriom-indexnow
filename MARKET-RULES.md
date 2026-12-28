@@ -76,6 +76,7 @@ Payment is made directly between buyer and seller through a payment processor (P
 ### All extensions
 
 - Name, description and every file outside `lang/` in English; `lang/en` is mandatory.
+- The short description of the listing has at most 150 characters (limit of the form, 2026-12-28).
 - Works with every game Azuriom supports; nothing game-specific is assumed.
 - No obfuscation, no licence check against any server.
 - Paid: at most 5 € (answer of the team; the guidelines write $5), for themes as for plugins. Active support, regular updates while problems are open. At least one approved free extension per three paid ones.
@@ -87,4 +88,5 @@ Payment is made directly between buyer and seller through a payment processor (P
 - [ ] Re-read the current market guidelines and update this file if they changed.
 - [ ] Every point under "How we apply them" holds for the version being uploaded.
 - [ ] The extension is not waiting in the review queue, or the upload is exactly what the reviewer asked for.
+- [ ] The short description has at most 150 characters.
 - [ ] The theme works without our plugins, and every plugin works and looks right with Azuriom's default theme.
