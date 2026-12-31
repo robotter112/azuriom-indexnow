@@ -22,6 +22,69 @@
             const text = button.dataset.copyField ? document.getElementById(button.dataset.copyField).value : button.dataset.copy;
             navigator.clipboard.writeText(text).then(() => button.textContent = button.dataset.done);
         }));
+
+        // Every setting is saved by itself as soon as it is changed, one after another.
+        {
+            const form = document.getElementById('indexnowSettings');
+            const state = document.getElementById('indexnowState');
+            const wrong = document.getElementById('sitemapWrong');
+            const signs = { saved: 'bi bi-check2 text-success', saving: 'spinner-border spinner-border-sm', failed: 'bi bi-exclamation-triangle text-danger' };
+            let line = Promise.resolve();
+
+            const show = function (name) {
+                const sign = document.createElement('span');
+
+                sign.className = signs[name];
+                sign.setAttribute('aria-hidden', 'true');
+                state.replaceChildren(sign, ' ' + state.dataset[name]);
+            };
+
+            const refuse = function (text) {
+                wrong.textContent = text;
+                form.elements.sitemap.classList.toggle('is-invalid', text !== '');
+            };
+
+            const save = async function (field) {
+                const body = new FormData();
+
+                body.append('_token', form.elements._token.value);
+                body.append(field.name, field.type === 'checkbox' ? Number(field.checked) : field.value);
+                show('saving');
+
+                try {
+                    const answer = await fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' }, keepalive: true });
+                    const data = await answer.json();
+
+                    if (answer.status === 422) {
+                        state.replaceChildren();
+                        refuse(data.errors.sitemap[0]);
+                    } else if (answer.ok) {
+                        field.name === 'sitemap' && refuse('');
+                        show('saved');
+
+                        // The addresses and where they come from are counted by the site.
+                        if (data.reload) {
+                            sessionStorage.setItem('indexnowFocus', field.id);
+                            location.reload();
+                        }
+                    } else {
+                        throw new Error(answer.status);
+                    }
+                } catch (error) {
+                    // A switch goes back to what the site has.
+                    field.type === 'checkbox' && (field.checked = ! field.checked);
+                    show('failed');
+                }
+            };
+
+            form.addEventListener('change', (event) => line = line.then(() => save(event.target)));
+            form.addEventListener('submit', (event) => event.preventDefault());
+
+            const back = document.getElementById(sessionStorage.getItem('indexnowFocus'));
+            sessionStorage.removeItem('indexnowFocus');
+            back && back.focus({ preventScroll: true });
+            show('saved');
+        }
     </script>
 @endpush
 
@@ -29,7 +92,7 @@
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
         <span class="badge rounded-pill {{ $enabled ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' }}">{{ trans($enabled ? 'indexnow::admin.active' : 'indexnow::admin.inactive') }}</span>
         <p class="text-body-secondary mb-0 me-auto">{{ trans('indexnow::admin.intro') }}</p>
-        <button type="submit" form="indexnowSettings" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ trans('indexnow::admin.save') }}</button>
+        <noscript><button type="submit" form="indexnowSettings" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ trans('indexnow::admin.save') }}</button></noscript>
     </div>
 
     <div class="row g-4">
@@ -96,7 +159,10 @@
             <form class="card" action="{{ route('indexnow.admin.update') }}" method="POST" id="indexnowSettings">
                 @csrf
                 <div class="card-body">
-                    <h2 class="h5 fw-bold mb-2">{{ trans('indexnow::admin.settings') }}</h2>
+                    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                        <h2 class="h5 fw-bold mb-0 me-auto">{{ trans('indexnow::admin.settings') }}</h2>
+                        <span class="small" id="indexnowState" role="status" @foreach(['saved', 'saving', 'failed'] as $name) data-{{ $name }}="{{ trans('indexnow::admin.state-'.$name) }}" @endforeach></span>
+                    </div>
 
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item bg-transparent px-0">
@@ -127,10 +193,10 @@
                             <span class="badge rounded-pill {{ $source[1] }}">{{ trans('indexnow::admin.source-'.$source[0]) }}</span>
                         </div>
                         <div class="input-group">
-                            <input type="url" class="form-control @error('sitemap') is-invalid @enderror" id="sitemap" name="sitemap" spellcheck="false" value="{{ old('sitemap', $sitemapUrl) }}">
+                            <input type="url" class="form-control @error('sitemap') is-invalid @enderror" id="sitemap" name="sitemap" spellcheck="false" autocomplete="off" aria-describedby="sitemapWrong" value="{{ old('sitemap', $sitemapUrl) }}">
                             <button type="button" class="btn btn-secondary indexnow-btn-side" data-copy-field="sitemap" data-done="{{ trans('indexnow::admin.copied') }}">{{ trans('indexnow::admin.copy') }}</button>
                         </div>
-                        @error('sitemap')<span class="invalid-feedback d-block">{{ $message }}</span>@enderror
+                        <span class="invalid-feedback d-block" id="sitemapWrong" role="alert">{{ $errors->first('sitemap') }}</span>
                     </div>
                 </div>
             </form>

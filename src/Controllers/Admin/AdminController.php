@@ -126,6 +126,7 @@ class AdminController extends Controller
         );
     }
 
+    /** Only what is sent changes: the page saves every setting by itself. Without scripts all of them come at once. */
     public function update(Request $request)
     {
         $wasServing = (bool) setting('indexnow.serve_sitemap');
@@ -141,22 +142,26 @@ class AdminController extends Controller
         ]);
 
         $sitemapBefore = setting('indexnow.sitemap') ?: UrlSource::defaultSitemapUrl();
+        $settings = array_key_exists('sitemap', $validated) ? ['indexnow.sitemap' => $validated['sitemap'] ?: null] : [];
 
-        Setting::updateSettings([
-            'indexnow.sitemap' => ($validated['sitemap'] ?? null) ?: null,
-            'indexnow.auto' => $request->boolean('auto') ? '1' : '0',
-            'indexnow.serve_sitemap' => $request->boolean('serve_sitemap') ? '1' : '0',
-        ]);
+        foreach (['auto', 'serve_sitemap'] as $switch) {
+            if (array_key_exists($switch, $validated)) {
+                $settings['indexnow.'.$switch] = $request->boolean($switch) ? '1' : '0';
+            }
+        }
+
+        Setting::updateSettings($settings);
+        $serving = (bool) setting('indexnow.serve_sitemap');
 
         Cache::forget('indexnow.sitemap');
         Cache::forget(self::collectedKey($sitemapBefore));
         Cache::forget(self::collectedKey(setting('indexnow.sitemap') ?: UrlSource::defaultSitemapUrl()));
 
         // The route depends on this file, as settings are not loaded when routes register.
-        if ($request->boolean('serve_sitemap') !== $wasServing) {
+        if ($serving !== $wasServing) {
             $flag = RouteServiceProvider::flagPath();
 
-            if ($request->boolean('serve_sitemap')) {
+            if ($serving) {
                 @file_put_contents($flag, '');
             } else {
                 @unlink($flag);
@@ -166,7 +171,8 @@ class AdminController extends Controller
             app()->routesAreCached() ? app(Optimizer::class)->reloadRoutesCache() : Artisan::call('route:clear');
         }
 
-        return to_route('indexnow.admin.index')->with('success', trans('indexnow::admin.saved'));
+        return $request->expectsJson() ? response()->json(['reload' => $request->hasAny(['sitemap', 'serve_sitemap'])])
+            : to_route('indexnow.admin.index')->with('success', trans('indexnow::admin.saved'));
     }
 
     /**

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The settings save themselves: every one as soon as it is changed. The page says that all is saved, or what is
+  wrong with an address right below its field.
+
 ## [2.4.3] - 2026-12-29
 
 ### Changed

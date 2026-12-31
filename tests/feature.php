@@ -573,5 +573,33 @@ check(str_contains($view, "plugin_asset('indexnow', 'css/admin.css')") && substr
     && ! preg_match('/btn-outline-(secondary|primary)|btn-link link-danger/', $view) && count(file(plugin_path('indexnow/assets/css/admin.css'))) <= 15,
     'the admin page draws side buttons in Azuriom\'s grey with its small rule, dangerous ones outlined in red'.$label);
 
+// The page saves every setting by itself: only that changes, and it loads anew where the site counts addresses.
+$ours = fn () => array_map(fn (string $name) => setting('indexnow.'.$name), ['sitemap' => 'sitemap', 'auto' => 'auto', 'serve_sitemap' => 'serve_sitemap']);
+$save = function (array $data, string $accept = 'application/json') use ($admin) {
+    try {
+        return $admin->update(Illuminate\Http\Request::create('http://localhost/admin/indexnow', 'POST', $data, server: ['HTTP_ACCEPT' => $accept]));
+    } catch (Illuminate\Validation\ValidationException $e) {
+        return array_keys($e->errors());
+    }
+};
+Setting::updateSettings(['indexnow.sitemap' => url('/my-map.xml'), 'indexnow.auto' => '1', 'indexnow.serve_sitemap' => '0']);
+check($save(['auto' => '0'])->getData(true) === ['reload' => false] && $ours() === ['sitemap' => url('/my-map.xml'), 'auto' => '0', 'serve_sitemap' => '0'], 'a switch is saved alone and leaves the others as they are'.$label);
+check($save(['sitemap' => 'https://elsewhere.example/sitemap.xml']) === ['sitemap'] && setting('indexnow.sitemap') === url('/my-map.xml'), 'an address of another site is refused at its field'.$label);
+check($save(['sitemap' => ''])->getData(true) === ['reload' => true] && $ours() === ['sitemap' => null, 'auto' => '0', 'serve_sitemap' => '0'], 'emptied, the address of the site itself counts again'.$label);
+$flag = Azuriom\Plugin\Indexnow\Providers\RouteServiceProvider::flagPath();
+$on = [$save(['serve_sitemap' => '1'])->getData(true), is_file($flag), setting('indexnow.serve_sitemap'), setting('indexnow.auto')];
+$save(['auto' => '1']);
+$kept = is_file($flag);
+$save(['serve_sitemap' => '0']);
+check($on === [['reload' => true], true, '1', '0'] && $kept && ! is_file($flag), 'the sitemap is served from the switch on, whatever else is saved meanwhile, and no longer once it is off'.$label);
+check($save(['auto' => '0', 'serve_sitemap' => '0', 'sitemap' => url('/my-map.xml')], 'text/html')->isRedirect() && $ours() === ['sitemap' => url('/my-map.xml'), 'auto' => '0', 'serve_sitemap' => '0'], 'without scripts all of them are saved at once'.$label);
+Setting::updateSettings(['indexnow.sitemap' => null, 'indexnow.auto' => '1']);
+check(str_contains($view, 'id="indexnowState"') && ! str_contains(preg_replace('#<noscript>.*?</noscript>#s', '', $view), 'form="indexnowSettings"'), 'and the page has no button for it'.$label);
+
+// Every language has every text.
+$keys = fn (string $file) => array_keys(require $file);
+$files = glob(plugin_path('indexnow/resources/lang/*/admin.php'));
+check(count($files) === 19 && array_filter($files, fn (string $file) => array_diff($keys(plugin_path('indexnow/resources/lang/en/admin.php')), $keys($file)) !== []) === [], 'all 19 languages have all texts'.$label);
+
 echo $failures === 0 ? "All feature checks passed$label.".PHP_EOL : "$failures feature check(s) failed$label.".PHP_EOL;
 exit($failures === 0 ? 0 : 1);
