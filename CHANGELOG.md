@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2027-01-01
+
 ### Changed
 
 - The settings save themselves: every one as soon as it is changed. The page says that all is saved, or what is

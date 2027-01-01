@@ -6,7 +6,7 @@ Everything the form at market.azuriom.com asks for. Copy from here. `listing.de.
 |---|---|
 | Name | IndexNow |
 | Resource ID | `indexnow` |
-| Version | 2.4.3 |
+| Version | 2.5.0 |
 | Image (2:1, at least 1000×500) | `cover.png` (2000×1000) |
 | GitHub URL | https://github.com/Robotter112/azuriom-indexnow |
 | Support URL | the invite to the community Discord |
